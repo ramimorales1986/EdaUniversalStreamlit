@@ -1,132 +1,285 @@
-import math
+from io import BytesIO
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 st.set_page_config(
-    page_title="Calculadora de Interés",
-    page_icon="💰",
+    page_title="EDA Universal",
+    page_icon="📊",
     layout="wide",
 )
 
 st.markdown(
     """
     <style>
-    .main-title {
-        font-size: 2.3rem;
-        font-weight: 800;
-        margin-bottom: 0.2rem;
-    }
-    .subtitle {
-        color: #5f6368;
-        font-size: 1.05rem;
-        margin-bottom: 1.2rem;
-    }
-    .formula-box {
-        background-color: #f6f8fa;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 1rem;
-        font-size: 1rem;
-    }
+    .main-title {font-size: 2.35rem; font-weight: 800; margin-bottom: 0.2rem;}
+    .subtitle {color: #5f6368; font-size: 1.05rem; margin-bottom: 1rem;}
+    .block-note {background:#f6f8fa; border:1px solid #e5e7eb; border-radius:12px; padding:1rem;}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown('<div class="main-title">Calculadora de Interés Simple y Compuesto</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title">EDA Universal para cualquier dataset</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="subtitle">Aplicación básica desarrollada con Python y Streamlit para practicar formularios, métricas, tablas y gráficos.</div>',
+    '<div class="subtitle">Carga un archivo CSV o Excel y genera un análisis exploratorio inicial: estructura, calidad, estadística y visualizaciones.</div>',
     unsafe_allow_html=True,
 )
+
+@st.cache_data(show_spinner=False)
+def load_demo():
+    return pd.read_csv("data/dataset_demo.csv", parse_dates=["fecha"])
+
+@st.cache_data(show_spinner=False)
+def load_file(uploaded_file, decimal, separator):
+    name = uploaded_file.name.lower()
+    if name.endswith(".csv"):
+        if separator == "Automático":
+            try:
+                return pd.read_csv(uploaded_file, sep=None, engine="python", decimal=decimal)
+            except Exception:
+                uploaded_file.seek(0)
+                return pd.read_csv(uploaded_file, decimal=decimal)
+        return pd.read_csv(uploaded_file, sep=separator, decimal=decimal)
+    if name.endswith((".xlsx", ".xls")):
+        return pd.read_excel(uploaded_file)
+    raise ValueError("Formato no soportado. Usa CSV, XLSX o XLS.")
+
+def try_parse_dates(df):
+    result = df.copy()
+    for col in result.columns:
+        if result[col].dtype == "object":
+            converted = pd.to_datetime(result[col], errors="coerce", dayfirst=True)
+            if converted.notna().mean() >= 0.75:
+                result[col] = converted
+    return result
+
+def memory_mb(df):
+    return df.memory_usage(deep=True).sum() / (1024 ** 2)
+
+def missing_report(df):
+    rep = pd.DataFrame({
+        "columna": df.columns,
+        "tipo": [str(df[c].dtype) for c in df.columns],
+        "nulos": [df[c].isna().sum() for c in df.columns],
+        "porcentaje_nulos": [round(df[c].isna().mean() * 100, 2) for c in df.columns],
+        "valores_unicos": [df[c].nunique(dropna=True) for c in df.columns],
+    })
+    return rep.sort_values("porcentaje_nulos", ascending=False)
 
 with st.sidebar:
-    st.header("Parámetros")
-    capital = st.number_input("Capital inicial", min_value=0.0, value=1000.0, step=100.0, format="%.2f")
-    tasa_anual = st.number_input("Tasa anual (%)", min_value=0.0, value=12.0, step=0.5, format="%.2f")
-    plazo = st.number_input("Plazo", min_value=1, value=12, step=1)
-    unidad_plazo = st.selectbox("Unidad del plazo", ["Meses", "Años"])
-    tipo_interes = st.selectbox("Tipo de interés", ["Interés simple", "Interés compuesto"])
-    frecuencia = st.selectbox("Frecuencia de capitalización", ["Mensual", "Trimestral", "Semestral", "Anual"])
-    st.caption("La frecuencia se usa para interés compuesto.")
+    st.header("Carga de datos")
+    uploaded = st.file_uploader("Sube un dataset", type=["csv", "xlsx", "xls"])
+    usar_demo = st.checkbox("Usar dataset demo", value=uploaded is None)
+    separator = st.selectbox("Separador CSV", ["Automático", ",", ";", "|", "\\t"])
+    decimal = st.selectbox("Decimal", [".", ","], index=0)
+    parse_dates = st.checkbox("Intentar detectar fechas", value=True)
+    max_rows_plot = st.slider("Máximo de filas para gráficos", 500, 20000, 5000, 500)
 
-frecuencias = {
-    "Mensual": 12,
-    "Trimestral": 4,
-    "Semestral": 2,
-    "Anual": 1,
-}
-
-tiempo_anios = plazo / 12 if unidad_plazo == "Meses" else plazo
-tasa_decimal = tasa_anual / 100
-n = frecuencias[frecuencia]
-
-if tipo_interes == "Interés simple":
-    monto_final = capital * (1 + tasa_decimal * tiempo_anios)
-    formula = "M = C × (1 + i × t)"
-else:
-    monto_final = capital * (1 + tasa_decimal / n) ** (n * tiempo_anios)
-    formula = "M = C × (1 + i/n)^(n×t)"
-
-interes_generado = monto_final - capital
-rentabilidad = (interes_generado / capital * 100) if capital > 0 else 0
-
-col1, col2, col3 = st.columns(3)
-col1.metric("Monto final", f"${monto_final:,.2f}")
-col2.metric("Interés generado", f"${interes_generado:,.2f}")
-col3.metric("Rentabilidad", f"{rentabilidad:,.2f}%")
-
-st.markdown("### Fórmula aplicada")
-st.markdown(
-    f"""
-    <div class="formula-box">
-    <b>{tipo_interes}</b><br>
-    Fórmula: <code>{formula}</code><br>
-    Capital: <code>${capital:,.2f}</code> · Tasa anual: <code>{tasa_anual:.2f}%</code> · Tiempo: <code>{tiempo_anios:.2f} años</code>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-periodos = max(1, int(math.ceil(tiempo_anios * 12)))
-filas = []
-for mes in range(0, periodos + 1):
-    t = mes / 12
-    if tipo_interes == "Interés simple":
-        monto = capital * (1 + tasa_decimal * t)
+try:
+    if uploaded is not None:
+        df = load_file(uploaded, decimal=decimal, separator=separator)
+    elif usar_demo:
+        df = load_demo()
     else:
-        monto = capital * (1 + tasa_decimal / n) ** (n * t)
-    filas.append({
-        "mes": mes,
-        "años": round(t, 2),
-        "monto_acumulado": round(monto, 2),
-        "interes_acumulado": round(monto - capital, 2),
+        st.warning("Carga un archivo o activa el dataset demo.")
+        st.stop()
+except Exception as e:
+    st.error(f"No se pudo cargar el archivo: {e}")
+    st.stop()
+
+if parse_dates:
+    df = try_parse_dates(df)
+
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "1. Resumen",
+    "2. Calidad",
+    "3. Estadística",
+    "4. Visualización",
+    "5. Exportar",
+])
+
+with tab1:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Filas", f"{df.shape[0]:,}")
+    c2.metric("Columnas", f"{df.shape[1]:,}")
+    c3.metric("Duplicados", f"{df.duplicated().sum():,}")
+    c4.metric("Memoria", f"{memory_mb(df):.2f} MB")
+
+    st.markdown("### Vista previa")
+    st.dataframe(df.head(100), use_container_width=True)
+
+    st.markdown("### Tipos de datos")
+    tipos = pd.DataFrame({
+        "columna": df.columns,
+        "tipo": [str(df[c].dtype) for c in df.columns],
+        "valores_unicos": [df[c].nunique(dropna=True) for c in df.columns],
     })
+    st.dataframe(tipos, use_container_width=True)
 
-df = pd.DataFrame(filas)
+with tab2:
+    st.markdown("### Reporte de valores nulos")
+    miss = missing_report(df)
+    st.dataframe(miss, use_container_width=True)
 
-st.markdown("### Evolución del monto")
-fig = px.line(
-    df,
-    x="mes",
-    y="monto_acumulado",
-    markers=True,
-    title="Crecimiento del capital en el tiempo",
-)
-fig.update_layout(xaxis_title="Mes", yaxis_title="Monto acumulado")
-st.plotly_chart(fig, use_container_width=True)
+    if miss["nulos"].sum() > 0:
+        fig = px.bar(
+            miss[miss["nulos"] > 0],
+            x="columna",
+            y="porcentaje_nulos",
+            title="Porcentaje de valores nulos por columna",
+        )
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.success("No se detectaron valores nulos.")
 
-st.markdown("### Tabla de simulación")
-st.dataframe(df, use_container_width=True)
+    st.markdown("### Duplicados")
+    st.write(f"Filas duplicadas detectadas: **{df.duplicated().sum():,}**")
 
-csv = df.to_csv(index=False).encode("utf-8")
-st.download_button(
-    "Descargar simulación en CSV",
-    data=csv,
-    file_name="simulacion_interes.csv",
-    mime="text/csv",
-)
+with tab3:
+    numeric_cols = df.select_dtypes(include=np.number).columns.tolist()
+    cat_cols = df.select_dtypes(include=["object", "category", "bool"]).columns.tolist()
+    date_cols = df.select_dtypes(include=["datetime64[ns]", "datetimetz"]).columns.tolist()
 
-st.info(
-    "Reto sugerido: agrega una tercera opción para comparar interés simple vs. compuesto en un solo gráfico."
-)
+    st.markdown("### Variables numéricas")
+    if numeric_cols:
+        st.dataframe(df[numeric_cols].describe().T, use_container_width=True)
+    else:
+        st.info("No se detectaron columnas numéricas.")
+
+    st.markdown("### Variables categóricas")
+    if cat_cols:
+        cat_summary = pd.DataFrame({
+            "columna": cat_cols,
+            "valores_unicos": [df[c].nunique(dropna=True) for c in cat_cols],
+            "valor_mas_frecuente": [df[c].mode(dropna=True).iloc[0] if not df[c].mode(dropna=True).empty else None for c in cat_cols],
+        })
+        st.dataframe(cat_summary, use_container_width=True)
+    else:
+        st.info("No se detectaron columnas categóricas.")
+
+    st.markdown("### Variables de fecha")
+    if date_cols:
+        date_summary = pd.DataFrame({
+            "columna": date_cols,
+            "fecha_min": [df[c].min() for c in date_cols],
+            "fecha_max": [df[c].max() for c in date_cols],
+        })
+        st.dataframe(date_summary, use_container_width=True)
+    else:
+        st.info("No se detectaron columnas de fecha.")
+
+with tab4:
+    numeric_cols = df.select_dtypes(include=np.number).columns.tolist()
+    all_cols = df.columns.tolist()
+
+    if len(df) > max_rows_plot:
+        plot_df = df.sample(max_rows_plot, random_state=42)
+        st.caption(f"Se está graficando una muestra de {max_rows_plot:,} filas para mejorar el rendimiento.")
+    else:
+        plot_df = df.copy()
+
+    chart_type = st.selectbox(
+        "Tipo de gráfico",
+        ["Histograma", "Barras", "Dispersión", "Caja", "Línea", "Correlación"],
+    )
+
+    if chart_type == "Histograma":
+        if numeric_cols:
+            x = st.selectbox("Variable numérica", numeric_cols)
+            fig = px.histogram(plot_df, x=x, nbins=30, title=f"Distribución de {x}")
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Se requiere al menos una variable numérica.")
+
+    elif chart_type == "Barras":
+        x = st.selectbox("Variable categórica o discreta", all_cols)
+        y_options = ["Conteo"] + numeric_cols
+        y = st.selectbox("Métrica", y_options)
+        if y == "Conteo":
+            grouped = plot_df[x].astype(str).value_counts().head(25).reset_index()
+            grouped.columns = [x, "conteo"]
+            fig = px.bar(grouped, x=x, y="conteo", title=f"Conteo por {x}")
+        else:
+            grouped = plot_df.groupby(x, dropna=False)[y].mean().sort_values(ascending=False).head(25).reset_index()
+            fig = px.bar(grouped, x=x, y=y, title=f"Promedio de {y} por {x}")
+        st.plotly_chart(fig, use_container_width=True)
+
+    elif chart_type == "Dispersión":
+        if len(numeric_cols) >= 2:
+            x = st.selectbox("Eje X", numeric_cols)
+            y = st.selectbox("Eje Y", numeric_cols, index=1)
+            color = st.selectbox("Color opcional", ["Ninguno"] + all_cols)
+            fig = px.scatter(
+                plot_df,
+                x=x,
+                y=y,
+                color=None if color == "Ninguno" else color,
+                title=f"{y} vs {x}",
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Se requieren al menos dos variables numéricas.")
+
+    elif chart_type == "Caja":
+        if numeric_cols:
+            y = st.selectbox("Variable numérica", numeric_cols)
+            x = st.selectbox("Agrupar por", ["Ninguno"] + all_cols)
+            fig = px.box(
+                plot_df,
+                x=None if x == "Ninguno" else x,
+                y=y,
+                title=f"Boxplot de {y}",
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Se requiere al menos una variable numérica.")
+
+    elif chart_type == "Línea":
+        x = st.selectbox("Eje X", all_cols)
+        if numeric_cols:
+            y = st.selectbox("Eje Y", numeric_cols)
+            temp = plot_df.sort_values(x)
+            fig = px.line(temp, x=x, y=y, title=f"Evolución de {y} según {x}")
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Se requiere al menos una variable numérica.")
+
+    elif chart_type == "Correlación":
+        if len(numeric_cols) >= 2:
+            corr = df[numeric_cols].corr(numeric_only=True)
+            fig = px.imshow(corr, text_auto=True, title="Matriz de correlación")
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Se requieren al menos dos variables numéricas.")
+
+with tab5:
+    st.markdown("### Exportar reportes generados")
+    miss = missing_report(df)
+    st.download_button(
+        "Descargar reporte de calidad CSV",
+        data=miss.to_csv(index=False).encode("utf-8"),
+        file_name="reporte_calidad_datos.csv",
+        mime="text/csv",
+    )
+
+    numeric_cols = df.select_dtypes(include=np.number).columns.tolist()
+    if numeric_cols:
+        stats = df[numeric_cols].describe().T
+        st.download_button(
+            "Descargar estadística descriptiva CSV",
+            data=stats.to_csv().encode("utf-8"),
+            file_name="estadistica_descriptiva.csv",
+            mime="text/csv",
+        )
+
+    st.markdown(
+        """
+        <div class="block-note">
+        <b>Reto sugerido:</b> agregar una sección de limpieza de datos que permita eliminar duplicados,
+        reemplazar nulos y descargar el dataset limpio.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )

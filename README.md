@@ -1,26 +1,31 @@
-# Calculadora de Interés Simple y Compuesto
+# EDA Universal con Streamlit
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-EDA-FF4B4B?logo=streamlit&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458?logo=pandas&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
 ![Banner](assets/banner.svg)
 
 ## Objetivo
 
-Construir una aplicación básica con Streamlit para calcular **interés simple** e **interés compuesto**.  
-Este proyecto permite practicar:
+Crear una aplicación de **análisis exploratorio de datos** que funcione con distintos datasets en formato CSV o Excel.
 
-- Creación de formularios con `st.sidebar`.
-- Uso de `selectbox`, `number_input`, métricas y tablas.
-- Visualización de resultados con Plotly.
-- Organización profesional de un repositorio en GitHub.
-- Despliegue en Streamlit Community Cloud.
+La app permite revisar:
+
+- Tamaño del dataset.
+- Tipos de datos.
+- Valores nulos.
+- Duplicados.
+- Estadística descriptiva.
+- Variables numéricas, categóricas y fechas.
+- Visualizaciones iniciales.
+- Exportación de reportes.
 
 ## Estructura del proyecto
 
 ```text
-01_calculadora_interes_streamlit/
+02_eda_universal_streamlit/
 ├── app.py
 ├── requirements.txt
 ├── README.md
@@ -28,8 +33,10 @@ Este proyecto permite practicar:
 ├── .gitignore
 ├── .streamlit/
 │   └── config.toml
-└── assets/
-    └── banner.svg
+├── assets/
+│   └── banner.svg
+└── data/
+    └── dataset_demo.csv
 ```
 
 ## Ejecutar localmente
@@ -50,16 +57,24 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Despliegue sugerido
+## Uso de la aplicación
 
-1. Crear un repositorio público en GitHub.
-2. Subir todos los archivos de esta carpeta.
-3. Verificar que existan `app.py`, `requirements.txt`, `README.md` y `LICENSE`.
-4. Ingresar a Streamlit Community Cloud.
-5. Crear una nueva app conectando el repositorio.
-6. Seleccionar el archivo principal: `app.py`.
-7. Desplegar.
+1. Sube un archivo `.csv`, `.xlsx` o `.xls`.
+2. Revisa la pestaña de resumen.
+3. Analiza valores nulos y duplicados.
+4. Revisa estadísticas y tipos de variables.
+5. Genera visualizaciones.
+6. Descarga los reportes generados.
+
+## Reto de mejora
+
+Agregar una sección de limpieza con estas opciones:
+
+- Eliminar duplicados.
+- Reemplazar nulos con media, mediana o moda.
+- Cambiar nombres de columnas.
+- Descargar dataset limpio.
 
 ## Licencia
 
-Este proyecto usa licencia MIT. El estudiante debe reemplazar el nombre del autor si desea personalizarla.
+MIT. El estudiante puede reutilizar y modificar el proyecto dando el crédito correspondiente.
